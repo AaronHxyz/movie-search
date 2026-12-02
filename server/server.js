@@ -29,11 +29,18 @@ app.use(
     })
 );
 
+app.set("trust proxy", 1);
 app.use(
     session({
-        secret: "cmpt315_lab10_secret",
+        secret: process.env.SESSION_SECRET,
         resave: false,
         saveUninitialized: false,
+        cookie: {
+            maxAge: 1000 * 60 * 60 * 2,
+            httpOnly: true,
+            sameSite: "lax",
+            secure: "auto",
+        },
     })
 );
 
@@ -177,7 +184,7 @@ app.get("/api/watchlist", requireLogin, async (req, res) => {
         // TODO 7: 
         // Use WatchlistItem.find({ username: req.session.username }) 
         // and sort by newest first with .sort({ createdAt: -1 }).
-        const movies = await WatchlistItem.find({ username: req.session.username}).sort({ createdAt: -1 }); 
+        const movies = await WatchlistItem.find({ username: req.session.username }).sort({ createdAt: -1 });
         res.json(movies);
     } catch (error) {
         res.status(500).json({ message: "Server error while reading watchlist." });
@@ -207,7 +214,7 @@ app.post("/api/watchlist", requireLogin, async (req, res) => {
 
         // TODO 10: 
         // Create the new watchlist item with WatchlistItem.create(...). 
-        await WatchlistItem.create({...movie, username});
+        await WatchlistItem.create({ ...movie, username });
 
         res.status(201).json({ message: "Movie added to watchlist." });
     } catch (error) {
@@ -284,6 +291,20 @@ app.get("/api/report/count", requireLogin, async (req, res) => {
 // ==========================================
 // 6. Start the server
 // ========================================== 
+
+// ==========================================
+// 6. Serve built React app in production
+// ==========================================
+const fs = require("fs");
+const path = require("path");
+const clientDistPath = path.join(__dirname, "..", "client", "dist");
+if (fs.existsSync(clientDistPath) && process.env.MODE === "production") {
+    app.use(express.static(clientDistPath));
+    app.use((req, res, next) => {
+        if (req.path.startsWith("/api")) return next();
+        res.sendFile(path.join(clientDistPath, "index.html"));
+    });
+}
 
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
